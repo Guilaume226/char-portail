@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101c29" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="CHAR Accès" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <title>CHAR Accès · V2</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="char.css" />
+    <script defer src="../config.js"></script>
+    <script defer src="vendor/supabase.js"></script>
+    <script defer src="vendor/qrcode.js"></script>
+    <script defer src="vendor/jsQR.js"></script>
+    <script defer src="app.js?v=2"></script>
+    <script defer src="etiquettes.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <button class="brand" data-do="home">
+          <img src="icon.svg" width="43" height="43" alt="" /><b>CHAR <em>ACCÈS</em></b> <span>V2</span>
+        </button>
+        <div id="account"></div>
+      </div>
+    </header>
+    <nav id="menu" aria-label="Navigation principale" hidden></nav>
+    <main id="main" class="wrap">
+      <p>Ouverture de CHAR Accès…</p>
+      <noscript>Active JavaScript pour accéder au service.</noscript>
+    </main>
+    <div role="status" id="toast" hidden></div>
+    <div id="print" aria-hidden="true"></div>
+    <dialog id="dialog" aria-labelledby="modalTitle"></dialog>
+  </body>
+</html>
