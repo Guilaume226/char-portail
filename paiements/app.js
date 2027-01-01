@@ -39,7 +39,7 @@ function error(err){
  const t=/duplicate key/i.test(message)?'Cette référence ou ce joueur existe déjà. Actualiser et contrôler le lot.':/failed to fetch/i.test(message)?'Connexion interrompue. Actualiser avant de réessayer.':message
  if(modal.open&&$('err')){$('err').textContent=t;$('err').scrollIntoView({block:'nearest'})}else say(t)
 }
-function close(){modal.close();$('body').replaceChildren();photos=[];paymentFile=null;batch=null}
+function close(){readToken++;review=[];sheet=null;reading=false;modal.close();$('body').replaceChildren();photos=[];paymentFile=null;batch=null}
 function popup(title,html,form='',submit='Enregistrer',wide=false){
  $('modalHeading').textContent=title;modal.classList.toggle('wide',wide)
  $('body').innerHTML=form?`<form id="${form}">${html}<p id="err" role="alert"></p><div class="foot">${btn('close','Annuler','soft')}<button class="primary" type="submit">${esc(submit)}</button></div></form>`:html+'<p id="err" role="alert"></p>'
@@ -118,7 +118,7 @@ const statHeads=['Groupe','Joueurs','À jour','Attendu (€)','Encaissé (€)',
 const table=(heads,rows)=>`<div class="scroll"><table><thead><tr>${heads.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
 function home(){
  const list=visible(),stats=tab==='stats',t=totals(list.map(e=>e.totals))
- return `<div class="line intro"><div><div class="kicker">Paiements · V1</div><h1>${stats?'Statistiques':'Événements'}</h1></div>${!stats&&editable()?btn('new','＋ Nouvel événement','primary'):''}</div>
+ return `<div class="line intro"><div><div class="kicker">Paiements · V1.2</div><h1>${stats?'Statistiques':'Événements'}</h1></div>${!stats&&editable()?btn('new','＋ Nouvel événement','primary'):''}</div>
  ${events.length?filters()+summary(t,'Encaissé · '+list.length+' événement'+(list.length!==1?'s':'')):''}
  ${!list.length?`<section class="panel empty">${icon('wallet',46)}<h2>${events.length?'Aucun résultat':'Aucun événement accessible'}</h2><p>${events.length?'Essaie une autre catégorie ou efface les filtres.':editable()?'Crée une fiche pour commencer. La liste SportEasy et l’extraction HelloAsso peuvent arriver dans les deux sens.':'Les événements apparaîtront ici selon tes habilitations.'}</p>${btn('guide','Mode d’emploi')}</section>`:stats?`<section class="panel"><div class="line">${sel('group','Regrouper par',{season:'Saison',category:'Catégorie',kind:'Type',event:'Événement'},group)}${btn('statscsv','Exporter en CSV')}</div>
  ${table(statHeads,statsRows(list))}<p class="sub">Les filtres sélectionnent des événements entiers. La vue par catégorie ventile chaque joueur une seule fois. Les sommes non attribuées sont isolées.</p>${list.map(e=>'<p class="sub">'+esc(e.title)+' · '+fresh(e)+'</p>').join('')}</section>`:
@@ -127,16 +127,16 @@ function home(){
 
 
 function playerRows(){
- const {event:e,players}=current,act=live(e)&&editable(e)
+ const {event:e,players}=current,act=live(e)&&editable(e),canPay=live(e)&&finance()
  const list=players.filter(p=>(!filter||filter===p.status||filter==='debt'&&regular(p))&&I.fold(p.name).includes(I.fold(q)))
- return list.map(p=>`<div class="person"><div><b>${esc(p.name)}</b><small>${esc([p.category,p.team,p.custom!=null?'Exception':p.price||e.prices[0].label].join(' · '))}</small></div>
+ return list.map(p=>`<div class="person" data-player="${p.id}"><div>${btn('playerPay',p.name,'playerName',p.id)}<small>${esc([p.category,p.team,p.custom!=null?'Exception':p.price||e.prices[0].label].join(' · '))}</small></div>
  <div>${pill(p.status)}</div><div class="num"><b>${eur(p.paid)}</b> <small>/ ${eur(p.due)}</small></div>
- <div class="buttons">${act&&e.extracted&&['partial','missing'].includes(p.status)?btn('remind','Relancer','mini',p.id):''}${act?btn('player','Modifier','mini soft',p.id):''}</div></div>`).join('')||'<p class="empty">Aucun joueur pour cette sélection.</p>'
+ <div class="buttons">${canPay&&p.paid<p.due?btn('playerPay','✓ Marquer payé','mini payNow',p.id):''}${act&&e.extracted&&['partial','missing'].includes(p.status)?btn('remind','Relancer','mini',p.id):''}${act?btn('player','Modifier','mini soft',p.id):''}</div></div>`).join('')||'<p class="empty">Aucun joueur pour cette sélection.</p>'
 }
 function listing(){
  const {event:e,players}=current,act=live(e)&&editable(e)
  return `<div class="line"><h2>Joueurs <small>${players.length}</small></h2><div class="buttons">
- ${act?btn('player','＋ Joueur','soft')+btn('roster','Importer SportEasy','primary'):''}${live(e)&&finance()?btn('ha','Importer HelloAsso','primary'):''}</div></div>
+ ${act?btn('player','＋ Joueur','soft')+btn('roster','Coller une liste','soft'):''}</div></div>
  ${e.totals.outside?`<p>${pill('outside',e.totals.outside+' règlement(s) hors liste')} ${finance()?btn('pending','Voir les rapprochements','text'):' · Contrôle par le responsable HelloAsso'}</p>`:''}
  ${e.totals.anomalies?warn('Des anomalies restent à traiter. Les noms incertains demandent une validation HelloAsso.'):''}
  ${players.length?`<div class="line tools"><input type="search" id="search" aria-label="Rechercher un joueur" placeholder="Rechercher…" value="${esc(q)}">${sel('filter','Statut',{'':'Tous',...Object.fromEntries(Object.entries(statuses).filter(([k])=>k!=='outside')),'debt':'Reste à régulariser'},filter)}</div>
@@ -182,7 +182,7 @@ function detail(){
  return `<div class="line crumb">${btn('home','← Événements','text')}${pill(e.state)}</div>
  <div class="intro"><div class="kicker">${esc(e.kind)} · ${esc(e.categories.join(' / '))} · ${esc(e.season)}</div><h1>${esc(e.title)}</h1>
  <span class="sub">${esc(e.teams.join(' · '))}${e.place?' · '+esc(e.place):''}${e.starts?' · '+dates(e):''}${e.deadline?' · Échéance le '+date(e.deadline):''}</span></div>
- <div class="sync">${icon('reload',17)}<span>${fresh(e)}${e.extracted?' · Un paiement plus récent peut manquer.':''}</span></div>
+ ${drops(e)}<div class="sync">${icon('reload',17)}<span>${fresh(e)}${e.extracted?' · Un paiement plus récent peut manquer.':''}</span></div>
  ${due(e)?warn('Échéance proche ou dépassée. Vérifier les dernières extractions avant les relances.'):''}
  ${!live(e)&&debt(e)?warn('Cette fiche est verrouillée avec des montants ou des rapprochements à régulariser.'):''}
  ${summary(t,'Total encaissé')}
@@ -220,6 +220,30 @@ function playerForm(id){
  ${input('custom','Exception individuelle (€)',amount(p.custom),'inputmode="decimal" placeholder="Vide pour appliquer le tarif"')}
  ${id?btn('remove','Retirer de la liste','danger',id):''}`,'playerForm')
 }
+// Enregistrement d'un vrai règlement, lié au joueur et soumis aux droits financiers existants.
+const payModes=['Espèces','Chèque','Virement','Carte bancaire hors HelloAsso','Autre']
+function playerPayment(id){
+ const p=current.players.find(x=>x.id===id),e=current.event
+ if(!p)throw Error('Joueur introuvable. Actualiser la fiche.')
+ const rest=Math.max(0,p.due-p.paid),canPay=finance()&&live(e)
+ const tx=finance()?current.payments.filter(t=>t.matched===id||t.chosen===id):[]
+ const details=tx.length?`<details class="playerTransactions"><summary>Règlements enregistrés (${tx.length})</summary>${tx.map(t=>`<div class="playerTx"><div><b>${esc(t.source==='ha'?'HelloAsso':'Hors HelloAsso')} · ${eur(t.net)}</b><small>${date(t.asof)} · ${esc(txStates[t.state])}</small>${t.justification?'<small>'+esc(t.justification)+'</small>':''}</div>${canPay&&t.source==='other'&&t.state!=='cancel'?btn('void','Annuler','mini danger',t.id):''}</div>`).join('')}</details>`:''
+ const top=`<div class="playerPayHead"><div>${pill(p.status)}<p class="sub">${esc(p.category+' · '+p.team)}</p></div>${editable(e)&&live(e)?btn('player','Modifier la fiche','mini soft',id):''}</div>
+ <div class="playerPayAmounts"><div><small>Attendu</small><b>${eur(p.due)}</b></div><div><small>Déjà payé</small><b>${eur(p.paid)}</b></div><div><small>Reste à payer</small><b>${eur(rest)}</b></div></div>`
+ const warning=p.flagged?warn('Une anomalie reste à vérifier. Un nouveau règlement peut entraîner un trop-perçu. Contrôler les écritures avant de valider.'):''
+ if(!canPay||!rest){
+  popup(p.name,top+warning+details+`<p class="sub">${!live(e)?'Événement verrouillé.':!finance()?'Consultation. Seuls les administrateurs et responsables HelloAsso peuvent saisir ou annuler un règlement.':p.flagged?'Vérifie les anomalies dans Règlements.':'Aucun solde à régulariser.'}</p><div class="buttons">${btn('close','Fermer','primary')}${finance()&&p.flagged?btn('pending','Voir les anomalies','soft'):''}</div>`)
+  return
+ }
+ popup(p.name,top+warning+`<input type="hidden" name="player" value="${id}">
+ <h3>Enregistrer un paiement reçu</h3>
+ ${input('net','Montant reçu (€)',amount(rest),'required inputmode="decimal"')}
+ ${sel('method','Mode de paiement',Object.fromEntries([['','Choisir…'],...payModes.map(t=>[t,t])]))}
+ ${input('note','Précision ou référence (facultatif)','','maxlength="300" placeholder="Ex. reçu le 1er janvier"')}
+ <p class="sub">Pour un règlement HelloAsso, importe le relevé afin de ne pas compter deux fois le même paiement.</p>
+ ${details}`,'playerPayForm','Confirmer le paiement')
+ $('playerPayForm').elements.method.required=true
+}
 function paymentMatch(id){
  const t=current.payments.find(x=>x.id===id)
  const list=Object.fromEntries([['','Choisir…'],...[...current.players].sort((a,b)=>Number(t.candidates.includes(b.id))-Number(t.candidates.includes(a.id))).map(p=>[p.id,(t.candidates.includes(p.id)?'★ ':'')+p.name+' · '+p.team])])
@@ -248,57 +272,242 @@ function other(){
 }
 
 
+// Dépôt direct depuis la fiche. Le profil actif détermine les zones visibles.
+const R=window.CharRoster
+let review=[],sheet=null,reading=false,readToken=0
+function dropzone(kind,compact=false){
+ const people=kind==='players'
+ const svg=people?'<circle cx="9" cy="7" r="3"/><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 4a3 3 0 0 1 0 6m2 3q4 1 4 6"/>':'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>'
+ return `<label class="drop ${compact?'compact':''}" data-drop="${kind}">
+ <input type="file" class="pick" aria-label="${people?'Choisir les joueurs':'Choisir l’extraction HelloAsso'}" accept="${people?'.xlsx,.csv,.pdf,.tsv,.txt,.png,.jpg,.jpeg,.webp,.bmp':'.xlsx,.csv,.tsv'}" ${people?'multiple':''}>
+ <span class="dropIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${svg}</svg></span>
+ <span><b>${people?'Joueurs · SportEasy ou roster':'Paiements · HelloAsso'}</b><small>${people?'Captures, Excel, CSV ou PDF texte':'Extraction Excel ou CSV'}</small>
+ <span class="dropLink">Dépose ici ou <u>choisis ${people?'les fichiers':'un fichier'}</u></span></span>
+ <svg class="uploadIcon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 16V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg></label>`
+}
+function drops(e){
+ if(!live(e)||e.purged||!(finance()||editable(e)))return ''
+ return `<div class="dropGrid">${editable(e)?dropzone('players'):''}${finance()?dropzone('money'):''}</div>`
+}
 function roster(){
- popup('Importer les joueurs',`<p>${esc(current.event.title)} · Les joueurs déjà présents sont conservés avec leurs tarifs.</p>
- <label class="file">Captures SportEasy · plusieurs images possibles<input id="images" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
- <div id="crops"></div><div id="ocrStatus" role="status"></div>
- <label class="file">Liste Excel ou CSV<input type="file" id="listfile" accept=".xlsx,.csv,.tsv,.txt"></label>
- <label>Noms à vérifier ou à coller · un joueur par ligne<textarea rows="7" name="names" id="names" placeholder="Prénom Nom" required></textarea></label>
- <div id="howmany" class="sub"></div>${assignment()}
- <label class="check"><input type="checkbox" required id="verified">J’ai vérifié la liste, les accents et les éventuels homonymes.</label>`,'rosterForm','Ajouter les joueurs')
+ const e=current.event
+ close()
+ popup('Joueurs de l’événement',`<p class="rosterEvent">${esc(e.title)}</p>
+ <div id="rosterPick">${dropzone('players',true)}</div>
+ <div id="ocrStatus" class="sub" role="status"></div>
+ <div id="crops"></div>
+ <div id="review"></div>
+ <details id="manual"><summary>Coller ou écrire des noms</summary>
+ <textarea rows="4" id="pasted" placeholder="Prénom Nom · un joueur par ligne"></textarea>
+ ${btn('parsePaste','Lire la liste','soft')}</details>
+ <details id="target" ${e.categories.length>1||e.teams.length>1?'open':''}><summary>${esc(e.categories[0])} · ${esc(e.teams[0])} · ${eur(e.prices[0].cents)} par joueur — Modifier</summary>${assignment()}</details>
+ `,'rosterForm','Ajouter les joueurs')
+ $('rosterForm').querySelector('[type=submit]').disabled=true
 }
-function countNames(){
- const a=listNames(),old=new Set(current.players.map(p=>I.key(p.name))), unique=new Set(a.map(I.key))
- const n=[...unique].filter(k=>!old.has(k)).length
- $('howmany').textContent=a.length+' ligne(s) · '+n+' nouveau(x) · '+(a.length-n)+' doublon(s) ignoré(s)'
- $('verified').checked=false
+function refreshReview(){
+ const seen=new Set(current.players.map(p=>I.key(p.name)))
+ const rows=[...$('review').querySelectorAll('.pickRow')]
+ let n=0,dupes=0,bad=0
+ for(const [i,row] of rows.entries()){
+  const tick=row.querySelector('input[type=checkbox]'),name=row.querySelector('input[type=text]').value
+  const k=I.key(name),same=seen.has(k)
+  review[i].name=name;review[i].checked=tick.checked
+  row.classList.toggle('picked',tick.checked)
+  row.querySelector('.rowInfo').textContent=same?'Déjà dans la liste':!R.plausible(name)?'À corriger':review[i].warning||''
+  if(tick.checked){
+   if(same){dupes++;continue}
+   if(!R.plausible(name))bad++
+   seen.add(k);n++
+  }
+ }
+ $('howmany').textContent=numberLabel(n,'joueur')+' à ajouter'+(dupes?' · '+numberLabel(dupes,'doublon'):'')+(bad?' · '+bad+' à corriger':'')
+ const submit=$('rosterForm').querySelector('[type=submit]')
+ submit.textContent=n?'Ajouter '+numberLabel(n,'joueur'):'Choisis les participants'
+ submit.disabled=!!bad||!n||reading
 }
-const listNames=()=>I.names(I.csv($('names').value))
-function addNames(a){$('names').value=[$('names').value.trim(),...a].filter(Boolean).join('\n');countNames()}
-async function cropFiles(input){
- photos=[];$('crops').replaceChildren()
- if(input.files.length>8)throw Error('Sélectionner au plus 8 captures à la fois.')
- for(const file of input.files){const p=await I.photo(file);if(!input.isConnected)return;photos.push(p)}
+function listNames(){
+ const seen=new Set(current.players.map(p=>I.key(p.name)))
+ const result=[]
+ for(const row of review){
+  const k=I.key(row.name)
+  if(!row.checked||seen.has(k))continue
+  if(!R.plausible(row.name))throw Error('Corrige les lignes signalées avant de valider.')
+  result.push(I.clean(row.name));seen.add(k)
+ }
+ return result
+}
+function showReview(){
+ const el=$('review')
+ const fromSheet=sheet&&!photos.length
+ const currentNames=current.players.map(x=>x.name)
+ const used=new Set(currentNames.map(I.key))
+ for(const row of review){
+  if(row.checked&&currentNames.length&&!used.has(I.key(row.name))){
+   const matches=R.suggest(row.name,currentNames)
+   if(matches.length){
+    row.checked=false;row.warning='Nom proche de « '+matches[0]+' ». Si c’est le même joueur, corrige sa fiche via Modifier.'
+    row.close=true
+   }
+  }
+ }
+ const col=fromSheet&&sheet.columns.length?sel('presentCol','Présences selon la colonne',{'-1':'Sélection manuelle',...Object.fromEntries(sheet.columns.map(c=>[c.i,c.label]))},sheet.status):''
+ el.innerHTML=`${col}<p class="reviewNote">${fromSheet?'Vérifie les participants du tournoi. Seuls les noms cochés seront ajoutés.':'Relis les noms. Décoche une ligne pour l’ignorer. Clique sur une suggestion pour la reprendre.'}</p>
+ ${review.some(r=>r.sample)?'<label class="check"><input id="compareShot" type="checkbox"> Voir la capture sous chaque nom</label>':''}
+ <div class="line choose"><b id="howmany" role="status"></b><div class="buttons">${btn('allPlayers','Tout cocher','text')+btn('noPlayers','Décocher','text')}</div></div>
+ <div class="rosterRows">${review.map((r,i)=>`<div class="pickRow" data-pos="${i}"><label><input type="checkbox" ${r.checked?'checked':''} aria-label="Sélectionner la ligne ${i+1}"></label>
+ <div><input type="text" value="${esc(r.name)}" aria-label="Nom de la ligne ${i+1}" maxlength="140">
+ ${r.sample?`<img class="nameSample" alt="Ligne de la capture d’origine" src="${r.sample}">`:''}
+ <small class="rowInfo"></small>${(r.suggestions||[]).map((s,j)=>btn('useName','Reprendre « '+s+' »','choice',j)).join('')}</div></div>`).join('')}</div>`
+ refreshReview()
+}
+function sheetReview(){
+ if(!sheet)return
+ const old=new Set(current.players.map(x=>I.key(x.name)))
+ review=sheet.entries.map(t=>({...t,checked:!old.has(I.key(t.name))&&!!t.marks[sheet.status]}))
+ showReview()
+}
+function markAll(state){
+ const seen=new Set(current.players.map(x=>I.key(x.name)))
+ for(const row of $('review').querySelectorAll('.pickRow')){
+  const name=row.querySelector('input[type=text]').value
+  row.querySelector('[type=checkbox]').checked=state&&!review[row.dataset.pos].close&&!seen.has(I.key(name))&&R.plausible(name)
+  seen.add(I.key(name))
+ }
+ refreshReview()
+}
+function cropControls(){
  if(!photos.length)return
- $('crops').innerHTML=`<p class="sub">Ajuste le cadre jaune sur les noms, en excluant les portraits et les autres colonnes. La lecture se fait sur cet appareil.</p>
- ${photos.map((p,i)=>`<div class="crop"><div class="image" id="img${i}"><i></i></div><div>${p.box.map((v,j)=>`<label>${['Gauche','Haut','Droite','Bas'][j]}<input aria-label="Bord ${j+1}" type="range" min="0" max="100" step="0.5" data-i="${i}" data-j="${j}" value="${v}"></label>`).join('')}</div></div>`).join('')}${btn('ocr','Lire les noms sur cet appareil','primary')}`
+ $('crops').innerHTML=`<details><summary>Vérifier ou recadrer ${photos.length>1?'les captures':'la capture'}</summary>
+ <p class="sub">Garde uniquement la colonne des noms. Relancer la lecture remplace les propositions affichées.</p>
+ ${photos.map((p,i)=>`<div class="crop"><div class="image" id="img${i}"><i></i></div><div>${p.box.map((v,j)=>`<label>${['Gauche','Haut','Droite','Bas'][j]}<input aria-label="Bord ${j+1}" type="range" min="0" max="100" step="0.5" data-i="${i}" data-j="${j}" value="${v}"></label>`).join('')}</div></div>`).join('')}${btn('ocr','Relire le cadre','soft')}</details>`
  photos.forEach((p,i)=>{$('img'+i).append(p.canvas);box(i)})
 }
 function box(i){
  const [x,y,a,b]=photos[i].box
  $('img'+i).querySelector('i').style.cssText=`left:${x}%;top:${y}%;width:${Math.max(a-x,0)}%;height:${Math.max(b-y,0)}%`
 }
-async function ocr(button){
- const status=$('ocrStatus');button.disabled=true;status.textContent='Ouverture du moteur de lecture…'
+async function scan(){
+ const status=$('ocrStatus'),token=readToken
+ status.textContent='Lecture sur cet appareil…'
+ const rows=await I.ocr(photos,v=>{status.textContent='Lecture locale · '+v},true)
+ if(token!==readToken||!status.isConnected)return
+
+ const existing=new Set(current.players.map(x=>I.key(x.name)))
+ const reference=sheet?.entries.map(x=>x.name)||[]
+ const refs=[...new Set([...reference,...current.players.map(x=>x.name),...current.payments.map(t=>t.name).filter(R.plausible)])]
+ const known=new Set()
+ review=[]
+ for(const {name,uncertain,sample} of rows){
+  const k=I.key(name)
+  if(!k||known.has(k))continue
+  known.add(k)
+  const exact=reference.filter(x=>I.key(x)===k)
+  const match=exact.length===1?exact[0]:name
+  const suggestions=R.suggest(name,refs).filter(x=>x!==match)
+  const issue=reference.length&&exact.length!==1?'Absent du roster ou homonyme':uncertain?'Lecture incertaine':suggestions.length&&!exact.length?'Orthographe à vérifier':''
+  review.push({name:match,sample,checked:!existing.has(k)&&R.plausible(match)&&(!reference.length||exact.length===1),warning:issue,suggestions})
+ }
+ status.textContent=review.length?numberLabel(review.length,'ligne')+' après suppression des doublons'+(reference.length?' · comparaison avec le roster':''):'Aucun nom détecté. Ajuste le cadre ou utilise l’effectif Excel.'
+ showReview()
+}
+function handlePaste(text){
+ const got=R.fromRows(I.csv(text))
+ if(!got.entries.length)throw Error('Utilise une ligne par joueur, avec nom et prénom.')
+ review.push(...got.entries.map(x=>({...x,checked:got.status===-1||x.marks[got.status]})))
+ $('pasted').value='';$('manual').open=false;showReview()
+}
+async function receive(kind,items){
+ if(!items.length||busy||reading||!current||!live(current.event))return
+ if(modal.open&&review.length&&!confirm('Remplacer cet aperçu par le nouveau dépôt ? Les données déjà enregistrées seront conservées.'))return
+ const files=[...items],money=kind==='money'
+ if(money?!finance():!editable(current.event))return
+ if(money&&files.length!==1)throw Error('Dépose une seule extraction HelloAsso à la fois.')
+ if(money){close();ha()}else roster()
+ const token=++readToken
+ reading=true
  try{
-  const arr=await I.ocr(photos,v=>status.textContent='Lecture locale · '+v)
-  if(!status.isConnected)return
-  addNames(arr);status.textContent=arr.length+' ligne(s) détectée(s). Relire avant validation.';$('names').scrollIntoView({block:'center'})
- }finally{button.disabled=false}
+  if(money){
+   const f=files[0]
+   await readFile(f,token)
+   if(token!==readToken)return
+   const form=$('haForm')
+   const d=Object.fromEntries(new FormData(form))
+   if(d.asof&&d.asof<=today()&&+d.state>=0&&(+d.ticket>=0||+d.tx>=0)&&(+d.amount>=0||+d.net>=0)&&(+d.whole>=0||(+d.first>=0&&+d.last>=0))){
+    preview(d)
+   }else $('haSource').textContent='Fichier reçu. Vérifie la date et les colonnes.'
+   return
+  }
+  const images=files.filter(f=>/^image\/(?:jpeg|png|webp|bmp)$/i.test(f.type)||/\.(png|jpe?g|webp|bmp)$/i.test(f.name))
+  const lists=files.filter(f=>!images.includes(f))
+  if(lists.length>1||images.length>8)throw Error('Dépose un seul roster accompagné, si besoin, de huit captures au maximum.')
+  $('ocrStatus').textContent='Ouverture du fichier…'
+  if(lists.length){
+   const result=await R.file(lists[0])
+   if(token!==readToken)return
+   sheet=result
+  }
+  for(const image of images){
+   const p=await I.photo(image)
+   if(token!==readToken)return
+   photos.push(p)
+  }
+  if(photos.length){cropControls();await scan()}
+  else{$('ocrStatus').textContent=numberLabel(sheet.entries.length,'nom')+' disponible'+(sheet.entries.length>1?'s':'');sheetReview()}
+ }catch(e){
+  if(token!==readToken)return
+  if($('ocrStatus'))$('ocrStatus').textContent=''
+  if($('haSource'))$('haSource').textContent='Choisis une extraction HelloAsso.'
+  throw e
+ }finally{
+  if(token===readToken){reading=false;if($('howmany'))refreshReview()}
+ }
 }
+const zoneFor=e=>e.target.closest?.('[data-drop]')
+function dragFiles(e){return Array.from(e.dataTransfer?.types||[]).includes('Files')}
+for(const type of ['dragenter','dragover'])document.addEventListener(type,e=>{
+ if(!dragFiles(e))return
+ e.preventDefault()
+ const z=zoneFor(e)
+ e.dataTransfer.dropEffect=z&&!reading?'copy':'none'
+ if(z)z.classList.add('over')
+})
+document.addEventListener('dragleave',e=>{const z=zoneFor(e);if(z&&!z.contains(e.relatedTarget))z.classList.remove('over')})
+document.addEventListener('drop',e=>{
+ if(!e.dataTransfer?.files?.length)return
+ e.preventDefault()
+ document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))
+ const z=zoneFor(e)
+ if(z)receive(z.dataset.drop,e.dataTransfer.files).catch(error)
+ else if(!modal.open)say('Dépose le fichier dans la zone Joueurs ou HelloAsso de ton événement.')
+})
+document.addEventListener('paste',e=>{
+ if(e.target.matches('input,textarea,[contenteditable=true]')||!current||!editable(current.event)||!live(current.event)||busy||reading)return
+ if(modal.open&&!$('rosterForm'))return
+ const files=e.clipboardData?.files
+ if(files?.length){e.preventDefault();receive('players',files).catch(error);return}
+ const text=e.clipboardData?.getData('text/plain')
+ if(text?.includes('\n')){
+  e.preventDefault();if(!modal.open)roster()
+  try{handlePaste(text)}catch(err){error(err)}
+ }
+})
 function ha(){
- popup('Importer les paiements',`<p>Événement sélectionné · <b>${esc(current.event.title)} · ${esc(current.event.season)}</b></p>
- <label class="file">Extraction HelloAsso · première feuille visible<input id="paymentsFile" type="file" accept=".xlsx,.csv,.tsv" required></label>
- ${input('asof','Extraction arrêtée au','','type="date" required max="'+today()+'"')}<p class="sub">Vérifie la date de fin du fichier. Les anciens mouvements absents de l’extraction restent enregistrés.</p>
- <div id="columns"></div>`,'haForm','Prévisualiser')
+ popup('Importer les paiements',`<p><b>${esc(current.event.title)}</b> · ${esc(current.event.season)}</p>
+ ${dropzone('money',true)}<p class="sub" id="haSource">Vérifie la date de fin du relevé.</p>
+ ${input('asof','Extraction arrêtée au','','type="date" required max="'+today()+'"')}<div id="columns"></div>`,'haForm','Prévisualiser')
 }
+
 const fields={first:'Prénom participant',last:'Nom participant',whole:'Ou nom complet',ticket:'N° de billet',tx:'Référence transaction',order:'Référence commande',state:'Statut',net:'Net final après remboursements',amount:'Montant payé ou tarif',promo:'Montant code promo',refund:'Montant remboursé'}
-async function readFile(file){
+async function readFile(file,token){
  const rows=await I.fileRows(file)
+ if(token!==readToken)return
  if(!rows.length)throw Error('Fichier vide ou illisible.')
  const idx=rows.slice(0,20).findIndex(r=>{const m=I.mapping(r);return m.ticket>=0||m.tx>=0||m.order>=0})
  paymentFile=rows.slice(Math.max(0,idx))
  const header=paymentFile[0],m=I.mapping(header,true)
+ if(Math.max(m.ticket,m.tx,m.order)<0&&Math.max(m.net,m.amount)<0&&m.state<0){
+  paymentFile=null;throw Error('Aucun règlement identifié. Dépose les listes de joueurs dans la zone SportEasy.')
+ }
  const cols={'-1':'Non utilisé'}
  header.forEach((h,i)=>{if(h&&!/payeur|acheteur|mail|parent|telephone|adresse|societe|facturation/.test(I.fold(h)))cols[i]=h})
  $('haForm').elements.asof.value=I.extractDate(file.name)
@@ -311,7 +520,7 @@ function preview(d){
  const map=Object.fromEntries(Object.keys(fields).map(k=>[k,Number(d[k])]))
  if(map.whole<0&&(map.first<0||map.last<0)&&!confirm('Identité du participant incomplète. Les lignes sans nom complet devront être vérifiées. Continuer ?'))return
  const parsed=I.hello(paymentFile,map)
- batch={...parsed,asof:d.asof}
+ batch={...parsed,asof:d.asof,mapping:d,columns:$('columns').innerHTML}
  const existing=new Map(current.payments.map(p=>[p.ref,p]))
  if(parsed.rows.length>1000)throw Error('Découper le fichier en lots de 1 000 lignes maximum.')
  const lines=parsed.rows.map((r,i)=>{
@@ -323,7 +532,7 @@ function preview(d){
   ${input('net'+i,'Net (€)',amount(r.net),'inputmode="decimal" required')}${r.warn?warn(r.warn):''}</div>`
  }).join('')
  popup('Valider l’extraction',`<p><b>${esc(current.event.title)} · ${date(d.asof)}</b></p>
- <p>${parsed.rows.length} référence(s) · ${parsed.identical} doublon(s) interne(s) ignoré(s). Clé · ${fields[parsed.refKind]}.</p>
+ ${btn('remap','Modifier la date ou les colonnes','text')}<p>${parsed.rows.length} référence(s) · ${parsed.identical} doublon(s) interne(s) ignoré(s). Clé · ${fields[parsed.refKind]}.</p>
  ${parsed.refKind==='order'?warn('Utiliser une commande uniquement pour un seul participant et une seule échéance. Conserver la même clé lors des mises à jour.'):''}
  ${parsed.tarif?warn('Ce fichier donne le tarif. Contrôle les montants réellement versés et corrige toute échéance ou remise manquante.'):''}
  ${parsed.ambiguous?warn('Confirmer que les noms sont ceux des participants. Une ligne sans nom restera à vérifier.'):''}
@@ -365,17 +574,20 @@ function exportPlayers(only){
 
 
 function guide(){
- popup('Mode d’emploi',`<article class="guide"><div class="kicker">CHAR Paiements · V1.0.0</div>
+ popup('Mode d’emploi',`<article class="guide"><div class="kicker">CHAR Paiements · V1.2.0</div>
  <h3>1 · Créer une fiche</h3><p>Dans Événements, choisis « Nouvel événement ». Indique les catégories et équipes autorisées, les responsables et les tarifs. La première ligne de prix est le tarif par défaut. Les autres s’attribuent à l’import ou dans Modifier sur la ligne d’un joueur. Une exception de 0 € indique une gratuité. Les responsables inscrits sur la fiche ne reçoivent aucun droit automatiquement.</p>
- <h3>2 · Importer dans l’ordre souhaité</h3><p><b>Équipe</b> · Dans Joueurs, choisis « Importer SportEasy ». Sélectionne une ou plusieurs captures nettes, ajuste les cadres sur la colonne des présents et lance la lecture locale. Relis et corrige une ligne par joueur, enlève les titres, entraîneurs et absents. Utilise aussi un fichier XLSX, CSV ou une liste collée. Importe chaque groupe avec sa catégorie, son équipe et son tarif.</p>
- <p><b>HelloAsso</b> · Choisis la fiche puis « Importer HelloAsso ». Utilise un export de cet événement seul, sa première feuille visible, une ligne par billet ou mouvement. Contrôle les colonnes, la date de fin du relevé et le net de chaque ligne. Les noms des payeurs sont exclus. Un tarif ne prouve pas un encaissement partiel. Saisis le montant réellement payé. Les références déjà reçues sont actualisées, les références absentes sont conservées. Conserve le même type de référence à chaque import.</p>
+ <h3>2 · Importer dans l’ordre souhaité</h3><p><b>Équipe</b> · Dans la zone Joueurs de la fiche, dépose une capture, un effectif XLSX ou CSV, un roster PDF contenant du texte ou une liste TXT. Sur téléphone, touche la zone. La lecture se fait sur ton appareil. Tu peux aussi coller une capture avec Ctrl + V ou choisir « Coller une liste ».</p>
+ <p>Pour un effectif complet, coche uniquement les participants du tournoi. Pour un roster limité au tournoi, vérifie les noms et utilise « Tout cocher ». Si une colonne indique la présence, vérifie qu’elle correspond au bon événement. Vérifie toujours le total. La lecture d’un PDF peut inclure des lignes hors joueurs. Pour un PDF scanné, utilise une capture des noms.</p>
+ <p>Coche « Voir la capture sous chaque nom » pour vérifier les lignes. Dépose ensemble un roster et les captures pour comparer les orthographes. Les suggestions restent à valider. Si la capture est mal cadrée, ouvre « Vérifier ou recadrer » et relance la lecture. Décoche les lignes inutiles. Les noms corrigés dans le fichier ne remplacent pas les anciens en base. Pour corriger un joueur déjà enregistré, choisis Modifier sur sa ligne avant de compléter la liste.</p>
+ <p><b>HelloAsso</b> · Dépose le relevé dans la zone Paiements. Utilise un export de cet événement seul, sa première feuille visible, une ligne par billet ou mouvement. Contrôle les colonnes, la date de fin du relevé et le net de chaque ligne. Les noms des payeurs sont exclus. Un tarif ne prouve pas un encaissement partiel. Saisis le montant réellement payé. Les références déjà reçues sont actualisées, les références absentes sont conservées. Conserve le même type de référence à chaque import.</p>
  <p><b>Remboursement</b> · Pour le même billet, mets le net restant ou zéro en cas d’annulation. Pour un mouvement de remboursement séparé, conserve la ligne initiale et importe un débit négatif avec sa propre référence. Ne combine pas les deux méthodes pour la même opération. « Hors HelloAsso » demande un joueur et une justification.</p>
- <h3>3 · Contrôler les écarts</h3>
+ <h3>3 · Marquer un joueur payé</h3><p>Sur la fiche, clique sur le nom du joueur ou sur « Marquer payé ». Le solde restant est prérempli. Choisis le mode de règlement hors HelloAsso et confirme. Tu peux modifier le montant si le règlement est partiel. Le statut et les totaux se recalculent automatiquement, même avant le premier import HelloAsso. Le paiement reste enregistré avec son mode et sa justification. Si un règlement a été saisi par erreur, ouvre le nom du joueur, déplie les règlements enregistrés et sélectionne « Annuler » avec un motif. Les administrateurs et responsables HelloAsso peuvent effectuer ces opérations sur les événements ouverts ou en brouillon. Pour HelloAsso, importe le relevé. Si un double encaissement est détecté après import, il apparaît comme anomalie à vérifier.</p>
+ <h3>4 · Contrôler les écarts</h3>
  ${Object.entries({full:'Tarif couvert.',missing:'Aucun règlement net retrouvé au dernier relevé.',partial:'Solde restant après paiement.',review:'Identité incertaine, statut inconnu ou écart de montant.',wait:'Pas encore d’extraction HelloAsso.',outside:'Paiement sans joueur correspondant.'}).map(([k,v])=>'<p>'+pill(k)+' '+v+'</p>').join('')}
  <p>Dans Règlements, sélectionne « Vérifier ». Les suggestions restent sans attribution automatique. Un lien manuel persiste au prochain import. Pour le retirer, choisis le mode automatique. Pour deux homonymes, ajoute une initiale distincte à chacun avant l’import et rapproche les deux billets à la main. Le retrait d’un joueur conserve sa transaction.</p>
- <h3>4 · Relancer et exporter</h3><p>Contrôle la date du relevé et les anomalies avant de relancer. Le texte individuel est destiné à un seul parent. La relance collective est neutre. Tu choisis le destinataire dans WhatsApp. Le CSV de suivi s’ouvre dans Excel. Conserve ces fichiers dans un emplacement protégé et efface les copies inutiles.</p>
- <h3>5 · Clôturer et archiver</h3><p>Ouvre Fiche pour clôturer, puis archiver. Les écritures sont verrouillées jusqu’à réouverture. Seul un administrateur peut rouvrir une archive ou effacer les informations nominatives après 24 mois d’archivage. La suppression est irréversible. L’historique agrégé subsiste. Les alertes du portail sont calculées à l’ouverture et pendant la session, y compris à sept jours de l’échéance.</p>
- <h3>Journal des modifications</h3><p><b>1.0.0 · 1er janvier 2027</b><br>Première version liée au portail V7. Habilitations cumulables, imports indépendants, lecture locale des captures, suivi en centimes, rapprochements manuels, alertes internes, relances, statistiques et exports CSV.</p>
+ <h3>5 · Relancer et exporter</h3><p>Contrôle la date du relevé et les anomalies avant de relancer. Le texte individuel est destiné à un seul parent. La relance collective est neutre. Tu choisis le destinataire dans WhatsApp. Le CSV de suivi s’ouvre dans Excel. Conserve ces fichiers dans un emplacement protégé et efface les copies inutiles.</p>
+ <h3>6 · Clôturer et archiver</h3><p>Ouvre Fiche pour clôturer, puis archiver. Les écritures sont verrouillées jusqu’à réouverture. Seul un administrateur peut rouvrir une archive ou effacer les informations nominatives après 24 mois d’archivage. La suppression est irréversible. L’historique agrégé subsiste. Les alertes du portail sont calculées à l’ouverture et pendant la session, y compris à sept jours de l’échéance.</p>
+ <h3>Journal des modifications</h3><p><b>1.2.0 · Paiement sur la fiche joueur</b><br>Nom cliquable, bouton Marquer payé, solde prérempli, saisie partielle, détail et annulation des règlements hors HelloAsso. Droits, historique et calculs existants conservés. Correction de la validation des formulaires joueur et règlement.</p><p><b>1.1.0 · Dépôt direct</b><br>Deux zones de dépôt sur la fiche. Lecture automatique des captures, sélection dans l’effectif et import des rosters PDF texte. Comparaison facultative des captures avec un roster. Prévisualisation directe du relevé HelloAsso si le format et sa date sont reconnus.</p><p><b>1.0.0 · 1er janvier 2027</b><br>Première version liée au portail V7. Habilitations cumulables, imports indépendants, lecture locale des captures, suivi en centimes, rapprochements manuels, alertes internes, relances, statistiques et exports CSV.</p>
  ${btn('close','Fermer','primary')}</article>`)
 }
 async function go(a,id,b){
@@ -393,7 +605,7 @@ async function go(a,id,b){
   case 'event':filter=q='';pending=false;tab='list';history.pushState(null,'','#'+id);return load(id,true)
   case 'tab':tab=id;pending=false;filter=q='';return render()
   case 'status':if(id!=='outside'){tab='list';q='';filter=filter===id?'':id;render();$('rows')?.scrollIntoView({block:'nearest'});return}
-  case 'pending':tab='cash';pending=true;render();return
+  case 'pending':close();tab='cash';pending=true;render();return
   case 'state':{
    const e=current.event
    const question=id==='closed'&&debt(e)?'Il reste '+eur(e.totals.remaining)+' à percevoir, '+e.totals.anomalies+' anomalie(s) et '+e.totals.outside+' hors liste. Clôturer quand même ?':'Passer cette fiche au statut « '+states[id]+' » ?'
@@ -401,9 +613,28 @@ async function go(a,id,b){
   }
   case 'purge':if(prompt('Suppression irréversible des joueurs, règlements et historiques. Saisir ANONYMISER après vérification des obligations du club.')==='ANONYMISER')await write('purge',{confirm:'ANONYMISER'},'Archive anonymisée');return
   case 'player':return playerForm(id)
+  case 'playerPay':return playerPayment(id)
   case 'remove':if(confirm('Retirer ce joueur de la liste ? Ses règlements resteront enregistrés.'))await write('remove',{id});return
-  case 'roster':return roster()
-  case 'ocr':return ocr(b)
+  case 'roster':roster();$('manual').open=true;$('pasted').focus();return
+  case 'ocr':{
+   if(reading)return
+   const token=readToken
+   try{reading=true;b.disabled=true;await scan()}finally{if(token===readToken){reading=false;b.disabled=false;if($('howmany'))refreshReview()}}return
+  }
+  case 'remap':{
+   const keep=batch;ha()
+   $('columns').innerHTML=keep.columns;$('columns').querySelector('details').open=true
+   for(const [key,val] of Object.entries(keep.mapping)){const t=$('haForm').elements.namedItem(key);if(t)t.value=val}
+   return
+  }
+  case 'parsePaste':return handlePaste($('pasted').value)
+  case 'useName':{
+   const row=b.closest('.pickRow'),r=review[row.dataset.pos]
+   row.querySelector('input[type=text]').value=r.suggestions[+id];r.warning=''
+   row.querySelector('input[type=checkbox]').checked=true;row.querySelectorAll('.choice').forEach(t=>t.remove());refreshReview();return
+  }
+  case 'allPlayers':return markAll(true)
+  case 'noPlayers':return markAll(false)
   case 'ha':return ha()
   case 'match':return paymentMatch(id)
   case 'correction':return correction(id)
@@ -420,9 +651,12 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button[data-a]
 document.addEventListener('input',ev=>{
  const t=ev.target
  if(t.id==='search'){q=t.value;$('rows').innerHTML=playerRows()}
- if(t.id==='names'){try{countNames()}catch(e){$('verified').checked=false;error(e)}}
+ if(t.closest('.pickRow')){
+  if(t.type==='text'){const row=review[t.closest('.pickRow').dataset.pos];row.warning='';row.close=false}
+  refreshReview()
+ }
  if(t.dataset.i!=null){photos[t.dataset.i].box[t.dataset.j]=+t.value;box(t.dataset.i)}
- if(t.form?.id==='previewForm')updateSum()
+ if(t.form?.getAttribute('id')==='previewForm')updateSum()
  if($('err'))$('err').textContent=''
 })
 document.addEventListener('change',async ev=>{
@@ -432,19 +666,32 @@ document.addEventListener('change',async ev=>{
   if(t.name==='group'){group=t.value;render()}
   if(t.name==='filter'){filter=t.value;$('rows').innerHTML=playerRows()}
   if(t.id==='pending'){pending=t.checked;render()}
-  if(t.files?.length){
-   if(t.id==='listfile')addNames(I.names(await I.fileRows(t.files[0])))
-   if(t.id==='images')await cropFiles(t)
-   if(t.id==='paymentsFile'){paymentFile=null;$('columns').replaceChildren();await readFile(t.files[0])}
+  if(t.classList.contains('pick')&&t.files?.length){
+   const files=[...t.files];t.value='';await receive(t.closest('[data-drop]').dataset.drop,files)
+  }
+  if(t.id==='compareShot')$('review').classList.toggle('compare',t.checked)
+  if(t.name==='presentCol'){
+   sheet.status=+t.value
+   const old=new Set(current.players.map(x=>I.key(x.name)))
+   for(const row of $('review').querySelectorAll('.pickRow')){
+    const r=review[row.dataset.pos]
+    row.querySelector('[type=checkbox]').checked=!old.has(I.key(r.name))&&!r.close&&!!r.marks?.[sheet.status]
+   }
+   refreshReview()
+  }
+  if(t.form?.getAttribute('id')==='rosterForm'&&['category','team','price'].includes(t.name)){
+   const f=t.form.elements
+   $('target').querySelector('summary').textContent=[f.category.value,f.team.value,f.price.selectedOptions[0].textContent].join(' · ')
   }
  }catch(err){error(err)}
 })
 modal.addEventListener('cancel',e=>{e.preventDefault();if(!busy)close()})
 modal.addEventListener('submit',async ev=>{
- ev.preventDefault();if(busy)return
- const form=ev.target,data=new FormData(form),d=Object.fromEntries(data)
+ ev.preventDefault();if(busy||reading)return
+ const form=ev.target,formId=form.getAttribute('id'),data=new FormData(form),d=Object.fromEntries(data)
  try{
-  if(form.id==='eventForm'){
+  if(!['eventForm','playerForm','rosterForm','haForm','previewForm','matchForm','correctionForm','otherForm','playerPayForm'].includes(formId))throw Error('Formulaire inconnu. Rouvrir la fenêtre.')
+  if(formId==='eventForm'){
    for(const k of ['teams','leaders','categories'])d[k]=split(d[k])
    d.categories=d.categories.map(x=>x.toUpperCase())
    d.prices=data.getAll('label').map((l,i)=>({label:l.trim(),cents:I.cents(data.getAll('cents')[i])}))
@@ -452,25 +699,36 @@ modal.addEventListener('submit',async ev=>{
    if(d.starts&&d.ends&&d.ends<d.starts)throw Error('La fin doit suivre le début.')
    await write('save',d)
   }
-  if(form.id==='playerForm')await write('player',{...d,name:I.clean(d.name),custom:d.custom.trim()?I.cents(d.custom):null})
-  if(form.id==='rosterForm'){
+  if(formId==='playerForm')await write('player',{...d,name:I.clean(d.name),custom:d.custom.trim()?I.cents(d.custom):null})
+  if(formId==='rosterForm'){
+   if($('pasted').value.trim()){handlePaste($('pasted').value);return}
    const names=listNames();if(!names.length)throw Error('Liste vide.')
-   await write('roster',{rows:names.map(name=>({name,category:d.category,team:d.team,price:d.price}))})
+   q=filter='';tab='list';await write('roster',{rows:names.map(name=>({name,category:d.category,team:d.team,price:d.price}))})
   }
-  if(form.id==='haForm')preview(d)
-  if(form.id==='previewForm'){
+  if(formId==='haForm')preview(d)
+  if(formId==='previewForm'){
    const rows=items()
    if(!rows.length&&!confirm('Confirmer une extraction sans opérations ? Les joueurs sans paiement passeront en rouge.'))return
    if(rows.some(x=>x.state==='hold'||!x.name)&&!confirm('Certaines lignes devront être vérifiées. Continuer ?'))return
    await write('import',{rows,asof:batch.asof,empty:!rows.length,confirm:true})
   }
-  if(form.id==='matchForm')await write('match',d)
-  if(form.id==='correctionForm'){
+  if(formId==='matchForm')await write('match',d)
+  if(formId==='correctionForm'){
    const net=['hold','refund','cancel'].includes(d.state)?0:I.cents(d.net)
    if((d.state==='debit')!==(net<0))throw Error('Vérifier le signe du montant.')
    await write('correct',{...d,net})
   }
-  if(form.id==='otherForm')await write('other',{...d,net:I.cents(d.net)})
+  if(formId==='otherForm')await write('other',{...d,net:I.cents(d.net)})
+  if(formId==='playerPayForm'){
+   const p=current.players.find(x=>x.id===d.player)
+   if(!p||!finance()||!live(current.event))throw Error('Ce paiement ne peut pas être enregistré.')
+   const net=I.cents(d.net),rest=Math.max(0,p.due-p.paid),note=I.clean(d.note)
+   if(net<=0||net>rest)throw Error('Indiquer un montant positif au maximum égal au solde restant.')
+   if(!payModes.includes(d.method))throw Error('Choisir un mode de paiement.')
+   if(d.method==='Autre'&&note.length<5)throw Error('Préciser le mode de paiement ou la référence.')
+   if(p.flagged&&!confirm('Une anomalie existe. Confirmer que ce règlement a bien été reçu séparément ?'))return
+   await write('other',{player:p.id,net,justification:d.method+' · Paiement confirmé manuellement'+(note?' · '+note:'')},'Paiement enregistré · '+eur(net))
+  }
  }catch(err){error(err)}
 })
 async function start(){

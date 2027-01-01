@@ -163,7 +163,9 @@ function autoCrop(canvas){
   }
  }
  if(best>Math.max(100,w*.15)){
-  return [Math.round(100*(left+best*.198)/w),Math.round(100*(top+best*.14)/h),Math.round(100*(right-best*.123)/w),100]
+  const x=left+best*.198, end=right-best*.123, start=Math.min(h*.85,top+best*.14)
+  // Les pourcentages conservent une précision suffisante sur une capture d’écran large.
+  return [100*x/w,100*start/h,100*end/w,100].map(v=>w<550?Math.round(v):Math.round(v*10)/10)
  }
  return [0,0,100,100]
 }
@@ -175,7 +177,7 @@ async function photo(file){
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close()
  return {canvas,box:autoCrop(canvas)}
 }
-async function ocr(photos,progress){
+async function ocr(photos,progress,details=false){
  const url=x=>new URL('vendor/'+x,location.href).href
  let worker
  try{
@@ -190,8 +192,27 @@ async function ocr(photos,progress){
    c.width=w*z+32;c.height=h*z+32
    const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)
    ctx.filter='grayscale(100%) contrast(100%)';ctx.drawImage(canvas,x,y,w,h,16,16,w*z,h*z)
-   const {data}=await worker.recognize(c)
-   result.push(...data.text.split(/\r?\n/).map(cleanName).filter(x=>x.length>1&&!/^(presents?|absents?|incertains?|convoques?|participants?|joueurs?)( |$)/.test(fold(x))))
+   const {data}=await worker.recognize(c,{}, {text:true,blocks:true})
+   const lines=data.blocks?.flatMap(b=>b.paragraphs.flatMap(p=>p.lines))||[]
+   const detected=lines.length?lines:data.text.split(/\r?\n/).map(text=>({text,confidence:0}))
+   for(const line of detected){
+    const name=cleanName(line.text),norm=fold(name)
+    if(/^(absents?|incertains?|non convoques?|indisponibles?|sans reponse|en attente)( |$)/.test(norm))break
+    if(!name||name.length<3||/^(presents?|convoques?|participants?|joueurs?|gardiens?|disponibles?)( |$)/.test(norm))continue
+    const uncertain=line.confidence<78||line.words?.some(w=>w.confidence<60)
+    let sample=''
+    if(details&&line.bbox){
+     const {x0,y0,x1,y1}=line.bbox
+     const w0=Math.min(c.width-x0+4,x1-x0+14),h0=y1-y0+10
+     if(w0>0&&h0>0){
+      const f=document.createElement('canvas'),scale=Math.min(1,620/w0,70/h0)
+      f.width=Math.round(w0*scale);f.height=Math.round(h0*scale)
+      f.getContext('2d').drawImage(c,x0-5,y0-5,w0,h0,0,0,f.width,f.height)
+      sample=f.toDataURL();f.width=0
+     }
+    }
+    result.push(details?{name,uncertain,sample}:name)
+   }
    c.width=0
   }
   return result

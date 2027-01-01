@@ -55,3 +55,37 @@ input:not([type=checkbox]),select,textarea{font-size:16px;padding:9px 8px}.line.
 @media(max-width:375px){nav button svg:not(:only-child){display:none}nav button:last-child svg{display:block}.tabs{gap:4px}.tabs button{font-size:12px;padding-inline:2px}.pair{grid-template-columns:1fr}.intro .primary{width:100%}.count{padding:9px 5px}.person .mini{font-size:11px}.price label{font-size:11px}}
 
 @media(max-width:680px){.hero .metric{padding-inline:13px}.hero .big strong{font-size:35px}.counts{gap:7px}.intro h1{font-size:27px}.hero{padding-block:15px;gap:9px 0}.notice,.sync{padding:10px 12px}.intro{margin-bottom:14px}.line.tools{grid-template-columns:1.15fr 1fr}.person>div:first-child,.tx>div:first-child{min-width:0}.hero .metric strong{font-size:clamp(21px,6.7vw,27px)}.hero .metric{min-width:0;overflow-wrap:anywhere}.tabs{gap:5px}}
+/* V1.1 • Dépôt direct depuis la fiche */
+.dropGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px;margin:17px 0}
+.drop{position:relative;display:flex;align-items:center;gap:16px;cursor:pointer;min-height:120px;padding:20px;border:2px dashed #b5bbc2;border-radius:16px;background:#fff;transition:background .15s,border-color .15s;color:var(--ink);font-weight:600;line-height:1.35}
+.drop b{display:block;font-size:17px;letter-spacing:-.02em}.drop small{display:block;margin:4px 0 7px}.dropIcon{background:var(--yellow);border-radius:15px;display:grid;place-items:center;flex:0 0 52px;height:52px;color:#191b1d}
+.dropIcon svg{width:28px;height:28px}.drop[data-drop=money] .dropIcon{background:#1b1c1e;color:var(--yellow)}.dropLink{font-size:13px;font-weight:750}.dropLink u{text-underline-offset:3px}
+.uploadIcon{margin-left:auto;color:#62676c;flex-shrink:0}.drop .pick{position:absolute;height:1px!important;width:1px!important;padding:0!important;min-height:0!important;opacity:0;pointer-events:none}
+.drop:hover,.drop.over,.drop:focus-within{background:#fffae5;border-color:#b49105}.drop.over{border-color:#211e10;box-shadow:0 0 0 4px #ffcf2466}.drop.over *{pointer-events:none}
+.drop.compact{min-height:0;padding:13px}.drop.compact .dropIcon{height:40px;flex-basis:40px}
+.rosterEvent{margin-top:0;font-size:17px;font-weight:800}.choose{padding:10px 0}.choose .text{font-size:13px;min-height:35px;padding:0 3px}
+.rosterRows{display:grid;grid-template-columns:1fr;gap:5px}.pickRow{display:flex;border:1px solid #e2e4e6;background:#f8f9fa;border-radius:10px;padding:4px 9px 4px 0;align-items:center;min-width:0}.pickRow.picked{background:#fffaf0;border-color:#e3c04b}
+#body .pickRow label{margin:0;align-self:stretch;display:flex;justify-content:center;align-items:center;cursor:pointer;padding:0 13px}.pickRow>div{flex:1;min-width:0}
+.pickRow input[type=text]{min-height:36px;font-size:15px;font-weight:650;padding:7px;margin:0;background:transparent;border-color:transparent}.pickRow input[type=text]:focus,.pickRow input[type=text]:hover{border-color:#c5c6c7;background:white}.rowInfo{color:#985807;padding:0 7px;font-size:12px}.rowInfo:empty{display:none}
+.choice{font-size:12px;text-align:left;min-height:30px;padding:5px 8px;border-color:#dfad25;margin:3px 4px 3px 0}.reviewNote{font-size:14px;line-height:1.5;margin:10px 0;color:#575c62}
+#manual textarea{margin-bottom:10px}#rosterForm .foot{flex-wrap:wrap}#target summary{overflow-wrap:anywhere}#target[open] summary{margin-bottom:10px}
+#ocrStatus:empty{display:none}#ocrStatus{padding:9px 12px;border-radius:8px;background:#f1f3f5}#rosterForm button:disabled{opacity:.55}
+@media(max-width:680px){.dropGrid{gap:9px}.drop{padding:12px;min-height:0;gap:11px;border-radius:12px}.drop b{font-size:15px}.drop small,.dropLink{font-size:12px}.drop small{margin:3px 0}.dropIcon{height:39px;flex-basis:39px;border-radius:10px}.dropIcon svg{width:22px;height:22px}.uploadIcon{display:none}.pickRow input[type=text]{font-size:16px}.choose{gap:0}.foot button{font-size:13px}.drop.compact .dropIcon{display:none}}
+
+
+.nameSample{display:none;background:white;margin:1px 5px 7px;max-width:94%;width:auto;height:auto;max-height:23px}
+.compare .nameSample{display:block}
+.drop:focus-within{outline-offset:3px;outline:2px solid #af8500}
+
+/* V1.2 · Règlements depuis la fiche du joueur */
+.playerName{display:inline;padding:0;min-height:0;border:0;border-radius:4px;background:none;color:#181a1c;text-align:left;font-size:15px;font-weight:800;line-height:1.55;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:#c5c6c8;text-underline-offset:3px}
+.playerName:hover{color:#805f00;text-decoration-color:#805f00;box-shadow:none}
+.payNow{color:#116645;background:#e3f6eb;border-color:#a9d8bd;white-space:nowrap}
+.payNow:hover{background:#c9ebd9;border-color:#66ad85}
+.playerPayHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.playerPayHead p{margin:8px 0}.playerPayAmounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 16px}
+.playerPayAmounts>div{background:#f1f3f5;border-radius:11px;padding:12px;min-width:0;overflow-wrap:anywhere}.playerPayAmounts>div:last-child{background:#fff4c9}
+.playerPayAmounts small{display:block;font-size:12px}.playerPayAmounts b{display:block;font-size:21px;margin-top:3px}
+.playerTx{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.playerTx>div{min-width:0}.playerTx small{display:block}.playerTx button{flex-shrink:0}.playerTransactions{margin:16px 0}.playerTransactions summary{margin-bottom:8px}
+@media(min-width:681px){.person{grid-template-columns:minmax(0,1.3fr) minmax(100px,.7fr) minmax(100px,.7fr) minmax(0,1.5fr)}}
+@media(max-width:680px){.playerName{padding:5px 0}.person .payNow{font-size:13px;min-height:40px}.playerPayAmounts>div{padding:9px}.playerPayAmounts b{font-size:18px}}
